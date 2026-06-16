@@ -1,0 +1,199 @@
+//ex 1
+import 'package:sqlite3/sqlite3.dart';
+import 'package:env_variables/env_variables.dart';
+
+void main(List<String> args) {
+  print('Content-Type:text/html;charset=utf-8;\n\n');
+
+  var dados = EnvVariables.fromEnvironment('QUERY_STRING');
+  var uri = Uri(query: dados);
+  var p = uri.queryParameters;
+
+  String codigo = p['codigo'] ?? '';
+  String nome = p['nome'] ?? '';
+  int periodo = int.tryParse(p['periodo'] ?? '0') ?? 0;
+  int carga = int.tryParse(p['carga'] ?? '0') ?? 0;
+
+  final db = sqlite3.open('escola.db');
+
+  db.execute('''
+    CREATE TABLE IF NOT EXISTS disciplinas(
+      codigo TEXT PRIMARY KEY,
+      nome TEXT,
+      periodo INTEGER,
+      carga INTEGER
+    )
+  ''');
+
+  db.execute(
+    'INSERT INTO disciplinas VALUES (?, ?, ?, ?)',
+    [codigo, nome, periodo, carga],
+  );
+
+  print('<h1>Disciplina salva!</h1>');
+  db.dispose();
+}
+
+//ex 2
+import 'package:sqlite3/sqlite3.dart';
+
+void main() {
+  print('Content-Type:text/html;charset=utf-8;\n\n');
+
+  final db = sqlite3.open('escola.db');
+  final result = db.select('SELECT * FROM disciplinas');
+
+  print('<h1>Disciplinas</h1><ul>');
+
+  for (var row in result) {
+    print('<li>${row['codigo']} - ${row['nome']} (P${row['periodo']})</li>');
+  }
+
+  print('</ul>');
+  db.dispose();
+}
+
+//ex 3
+import 'package:sqlite3/sqlite3.dart';
+import 'package:env_variables/env_variables.dart';
+
+void main(List<String> args) {
+  print('Content-Type:text/html;charset=utf-8;\n\n');
+
+  var dados = EnvVariables.fromEnvironment('QUERY_STRING');
+  var uri = Uri(query: dados);
+  var p = uri.queryParameters;
+
+  String prontuario = p['prontuario'] ?? '';
+  String nome = p['nome'] ?? '';
+
+  final db = sqlite3.open('escola.db');
+
+  db.execute('''
+    CREATE TABLE IF NOT EXISTS alunos(
+      prontuario TEXT PRIMARY KEY,
+      nome TEXT
+    )
+  ''');
+
+  db.execute(
+    'INSERT INTO alunos VALUES (?, ?)',
+    [prontuario, nome],
+  );
+
+  print('<h1>Aluno salvo!</h1>');
+  db.dispose();
+}
+
+//ex 4
+import 'package:sqlite3/sqlite3.dart';
+
+void main() {
+  print('Content-Type:text/html;charset=utf-8;\n\n');
+
+  final db = sqlite3.open('escola.db');
+  final result = db.select('SELECT * FROM alunos');
+
+  print('<h1>Alunos</h1><ul>');
+
+  for (var row in result) {
+    print('<li>${row['prontuario']} - ${row['nome']}</li>');
+  }
+
+  print('</ul>');
+  db.dispose();
+}
+
+//ex 5
+import 'package:sqlite3/sqlite3.dart';
+import 'package:env_variables/env_variables.dart';
+
+void main(List<String> args) {
+  print('Content-Type:text/html;charset=utf-8;\n\n');
+
+  var dados = EnvVariables.fromEnvironment('QUERY_STRING');
+  var uri = Uri(query: dados);
+  var p = uri.queryParameters;
+
+  String prontuario = p['prontuario'] ?? '';
+  String codigo = p['codigo'] ?? '';
+  String situacao = p['situacao'] ?? '';
+
+  final db = sqlite3.open('escola.db');
+
+  db.execute('''
+    CREATE TABLE IF NOT EXISTS curso(
+      prontuario TEXT,
+      codigo TEXT,
+      situacao TEXT
+    )
+  ''');
+
+  db.execute(
+    'INSERT INTO curso VALUES (?, ?, ?)',
+    [prontuario, codigo, situacao],
+  );
+
+  print('<h1>Situação registrada!</h1>');
+  db.dispose();
+}
+
+//ex 6
+import 'package:sqlite3/sqlite3.dart';
+import 'package:env_variables/env_variables.dart';
+
+void main(List<String> args) {
+  print('Content-Type:text/html;charset=utf-8;\n\n');
+
+  var dados = EnvVariables.fromEnvironment('QUERY_STRING');
+  var uri = Uri(query: dados);
+  var p = uri.queryParameters;
+
+  String prontuario = p['prontuario'] ?? '';
+
+  final db = sqlite3.open('escola.db');
+
+  // Nome do aluno
+  var aluno = db.select(
+    'SELECT nome FROM alunos WHERE prontuario = ?',
+    [prontuario],
+  );
+
+  if (aluno.isEmpty) {
+    print('<h1>Aluno não encontrado</h1>');
+    return;
+  }
+
+  String nome = aluno.first['nome'];
+
+  // Maior período
+  var periodo = db.select('''
+    SELECT MAX(d.periodo) as maxPeriodo
+    FROM curso c
+    JOIN disciplinas d ON c.codigo = d.codigo
+    WHERE c.prontuario = ?
+  ''', [prontuario]);
+
+  int maxPeriodo = periodo.first['maxPeriodo'] ?? 0;
+
+  // Porcentagem concluída
+  var total = db.select('SELECT COUNT(*) as total FROM disciplinas');
+  var aprovadas = db.select('''
+    SELECT COUNT(*) as aprovadas
+    FROM curso
+    WHERE prontuario = ? AND situacao = 'Aprovado'
+  ''', [prontuario]);
+
+  int totalDisciplinas = total.first['total'];
+  int concluidas = aprovadas.first['aprovadas'];
+
+  double porcentagem =
+      totalDisciplinas > 0 ? (concluidas / totalDisciplinas) * 100 : 0;
+
+  print('<h1>Relatório do Aluno</h1>');
+  print('<p>Nome: $nome</p>');
+  print('<p>Maior período: $maxPeriodo</p>');
+  print('<p>Conclusão: ${porcentagem.toStringAsFixed(2)}%</p>');
+
+  db.dispose();
+}
